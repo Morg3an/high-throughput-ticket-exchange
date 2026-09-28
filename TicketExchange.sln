@@ -7,6 +7,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{AC473586-70B
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TicketExchange.Shared", "src\TicketExchange.Shared\TicketExchange.Shared.csproj", "{BE5D8AAB-427C-4F47-8659-7798FB80ED17}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TicketExchange.Api", "src\TicketExchange.Api\TicketExchange.Api.csproj", "{8783760C-2742-457A-B4E6-3DDFE2C81D6B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -20,8 +22,13 @@ Global
 		{BE5D8AAB-427C-4F47-8659-7798FB80ED17}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BE5D8AAB-427C-4F47-8659-7798FB80ED17}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{BE5D8AAB-427C-4F47-8659-7798FB80ED17}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8783760C-2742-457A-B4E6-3DDFE2C81D6B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8783760C-2742-457A-B4E6-3DDFE2C81D6B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8783760C-2742-457A-B4E6-3DDFE2C81D6B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8783760C-2742-457A-B4E6-3DDFE2C81D6B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{BE5D8AAB-427C-4F47-8659-7798FB80ED17} = {AC473586-70BB-4BBE-91E5-AB5F0D8780E1}
+		{8783760C-2742-457A-B4E6-3DDFE2C81D6B} = {AC473586-70BB-4BBE-91E5-AB5F0D8780E1}
 	EndGlobalSection
 EndGlobal
