@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using StackExchange.Redis;
 using TicketExchange.Api.Endpoints;
@@ -24,31 +25,57 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
 builder.Services.AddSingleton<RedisStreamProducer>();
 
 // --- JWT Authentication ---
+// Settings come from the "Jwt" section (env: Jwt__SigningKey, Jwt__Issuer, Jwt__Audience).
+// Validated at startup; error messages never include the configured values.
+builder.Services.AddOptions<JwtOptions>()
+    .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+    .Validate(o => !string.IsNullOrWhiteSpace(o.SigningKey),
+        "Jwt:SigningKey is not configured. Set Jwt__SigningKey or use dotnet user-secrets.")
+    .Validate(o => string.IsNullOrWhiteSpace(o.SigningKey)
+            || Encoding.UTF8.GetByteCount(o.SigningKey) >= JwtOptions.MinSigningKeyBytes,
+        $"Jwt:SigningKey must be at least {JwtOptions.MinSigningKeyBytes} bytes.")
+    .Validate(o => !string.IsNullOrWhiteSpace(o.Issuer), "Jwt:Issuer is not configured.")
+    .Validate(o => !string.IsNullOrWhiteSpace(o.Audience), "Jwt:Audience is not configured.")
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<JwtTokenGenerator>();
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+    .AddJwtBearer();
+
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((bearer, jwtOptions) =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
+        var jwt = jwtOptions.Value;
+        bearer.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            ValidIssuer = Constants.JwtIssuer,
-            ValidAudience = Constants.JwtAudience,
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(Constants.JwtSecretKey)
-            )
+            ValidIssuer = jwt.Issuer,
+            ValidAudience = jwt.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+            ClockSkew = TimeSpan.FromSeconds(30)
         };
     });
 
 builder.Services.AddAuthorization();
 
 // --- CORS for dashboard ---
+// Origins come from Cors:AllowedOrigins (env: Cors__AllowedOrigins__0, __1, ...).
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+if (allowedOrigins.Length == 0)
+{
+    throw new InvalidOperationException(
+        "Cors:AllowedOrigins is not configured. Set Cors__AllowedOrigins__0 (and __1, ...).");
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Dashboard", policy =>
     {
-        policy.WithOrigins("http://localhost:5173", "http://localhost:3000")
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -73,28 +100,8 @@ app.MapHealthEndpoints();
 // --- Token generator endpoint (development only) ---
 if (app.Environment.IsDevelopment())
 {
-    app.MapGet("/api/dev/token", () =>
-    {
-        var tokenHandler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
-        var key = Encoding.UTF8.GetBytes(Constants.JwtSecretKey);
-        var tokenDescriptor = new SecurityTokenDescriptor
-        {
-            Subject = new System.Security.Claims.ClaimsIdentity(new[]
-            {
-                new System.Security.Claims.Claim("sub", Guid.NewGuid().ToString()),
-                new System.Security.Claims.Claim("name", "load-test-user")
-            }),
-            Expires = DateTime.UtcNow.AddHours(24),
-            Issuer = Constants.JwtIssuer,
-            Audience = Constants.JwtAudience,
-            SigningCredentials = new SigningCredentials(
-                new SymmetricSecurityKey(key),
-                SecurityAlgorithms.HmacSha256Signature
-            )
-        };
-        var token = tokenHandler.CreateToken(tokenDescriptor);
-        return Results.Ok(new { token = tokenHandler.WriteToken(token) });
-    })
+    app.MapGet("/api/dev/token", (JwtTokenGenerator tokens) =>
+        Results.Ok(new { token = tokens.GenerateToken(Guid.NewGuid().ToString(), "load-test-user") }))
     .WithName("GenerateDevToken")
     .WithTags("Dev")
     .AllowAnonymous();

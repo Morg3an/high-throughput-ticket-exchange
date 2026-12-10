@@ -28,11 +28,19 @@ builder.Services.AddHostedService<TicketExchange.Worker.Services.StreamConsumer>
 builder.Services.AddSignalR();
 
 // --- CORS for dashboard ---
+// Origins come from Cors:AllowedOrigins (env: Cors__AllowedOrigins__0, __1, ...).
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+if (allowedOrigins.Length == 0)
+{
+    throw new InvalidOperationException(
+        "Cors:AllowedOrigins is not configured. Set Cors__AllowedOrigins__0 (and __1, ...).");
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Dashboard", policy =>
     {
-        policy.WithOrigins("http://localhost:5173", "http://localhost:3000")
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
