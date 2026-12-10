@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Dummy values only; CI never uses real secrets.
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  Jwt__SigningKey: ci-dummy-signing-key-not-a-secret-0123456789
+  Jwt__Issuer: TicketExchange
+  Jwt__Audience: TicketExchange.Api
+  ConnectionStrings__Postgres: Host=localhost;Port=5432;Database=ci;Username=ci;Password=ci
+  Cors__AllowedOrigins__0: http://localhost:5173
+
+jobs:
+  dotnet:
+    name: .NET build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet restore TicketExchange.sln
+      - run: dotnet build TicketExchange.sln --no-restore -warnaserror
+
+  dashboard:
+    name: Dashboard build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run build
