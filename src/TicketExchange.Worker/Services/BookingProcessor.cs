@@ -16,8 +16,14 @@ public sealed class BookingProcessor
 
     public BookingProcessor(IConfiguration config, ILogger<BookingProcessor> logger)
     {
-        _connectionString = config.GetValue<string>("Postgres:ConnectionString")
-            ?? "Host=localhost;Port=5432;Database=ticketexchange;Username=tickex;Password=tickex_secret;Maximum Pool Size=100;";
+        var connectionString = config.GetConnectionString("Postgres");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "ConnectionStrings:Postgres is not configured. Set ConnectionStrings__Postgres or use dotnet user-secrets.");
+        }
+
+        _connectionString = connectionString;
         _logger = logger;
     }
 
